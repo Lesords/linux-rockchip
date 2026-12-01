@@ -272,6 +272,13 @@
         status = "okay";
 };
 
+/* D4 SoM PHY is Maxio MAE0621A: no driver sets PHY-side RGMII delays,
+ * take both from the MAC. rx 0x1a is a starting point, calibrate. */
+&gmac0 {
+	phy-mode = "rgmii";
+	rx_delay = <0x1a>;
+};
+
 &combphy0_ps {
 	status = "okay";
 };
