@@ -103,9 +103,13 @@
 		__overlay__ { status = "okay"; };
 	};
 
-	/* v2 module: CAM0_GPIO is power enable, high = on (see som dtsi). */
+	/* v2 module: CAM0_GPIO is power enable, held high from registration. */
 	fragment@18 {
 		target = <&cam0_pwr_en>;
-		__overlay__ { status = "okay"; };
+		__overlay__ {
+			status = "okay";
+			regulator-always-on;
+			regulator-boot-on;
+		};
 	};
 };

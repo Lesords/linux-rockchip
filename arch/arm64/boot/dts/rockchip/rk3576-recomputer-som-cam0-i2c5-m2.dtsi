@@ -21,9 +21,9 @@
 	};
 
 	/* CAM0_GPIO (GPIO2_A6) is dual-purpose on the module:
-	 * v2 (IMX219): power enable, active-high -> cam0_pwr_en
-	 * v3 (IMX708): sensor reset -> reset-gpios of imx708_0
-	 * Keep it disabled here; the rpi-v2/v3 overlays own it.
+	 * v2 (IMX219): power enable held high -> v2 overlay adds always-on/boot-on
+	 * v3 (IMX708): module power gate as imx708_0 supply; no boot-on keeps
+	 * the GPIO low from registration until the sensor probes.
 	 */
 	cam0_pwr_en: cam0-pwr-en {
 		status = "disabled";
@@ -31,8 +31,7 @@
 		regulator-name = "cam0_pwr_en";
 		gpio = <&gpio2 RK_PA6 GPIO_ACTIVE_HIGH>;
 		enable-active-high;
-		regulator-boot-on;
-		regulator-always-on;
+		startup-delay-us = <20000>;
 		pinctrl-names = "default";
 		pinctrl-0 = <&cam0_cam_gpio>;
 	};
@@ -49,7 +48,8 @@
 &pinctrl {
 	cam0-cam-gpio {
 		cam0_cam_gpio: cam0-cam-gpio {
-			rockchip,pins = <2 RK_PA6 RK_FUNC_GPIO &pcfg_pull_none>;
+			/* keep the line from floating before cam0_pwr_en owns it */
+			rockchip,pins = <2 RK_PA6 RK_FUNC_GPIO &pcfg_pull_down>;
 		};
 	};
 };
@@ -99,10 +99,11 @@
 		reg = <0x1a>;
 		clocks = <&clk_cam_24m>;
 		clock-names = "xclk";
-		/* vana1-supply = <&cam0_pwr>; */
-		reset-gpios = <&gpio2 RK_PA6 GPIO_ACTIVE_HIGH>;
-		pinctrl-names = "default";
-		pinctrl-0 = <&cam0_cam_gpio>;
+		/* module power gate only; keep the GPIO clear of reset-gpios/pinctrl */
+		vana1-supply = <&cam0_pwr_en>;
+		vana2-supply = <&cam0_pwr_en>;
+		vdig-supply = <&cam0_pwr_en>;
+		vddl-supply = <&cam0_pwr_en>;
 
 		rockchip,camera-module-index = <0>;
 		rockchip,camera-module-facing = "front";

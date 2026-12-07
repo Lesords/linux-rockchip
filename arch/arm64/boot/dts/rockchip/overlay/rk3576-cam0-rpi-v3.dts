@@ -102,4 +102,10 @@
 		target = <&rkvpss_mmu>;
 		__overlay__ { status = "okay"; };
 	};
+
+	/* v3: no boot-on, the GPIO rests low until imx708_0 probes */
+	fragment@18 {
+		target = <&cam0_pwr_en>;
+		__overlay__ { status = "okay"; };
+	};
 };
