@@ -558,6 +558,10 @@
 
 };
 
+&emmc_strb {
+	rockchip,pins = <1 RK_PB2 1 &pcfg_pull_down>;
+};
+
 &gpio0 {
 	gpio-line-names =
 		/* GPIO0_A0-A3 */
