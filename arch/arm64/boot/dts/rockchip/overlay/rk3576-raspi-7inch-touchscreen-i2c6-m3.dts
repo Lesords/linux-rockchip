@@ -20,10 +20,8 @@
 				compatible = "regulator-fixed";
 				regulator-name = "touch_reg_1";
 				gpio = <&display_mcu 1 GPIO_ACTIVE_HIGH>;
-				startup-delay-us = <50000>;
+				startup-delay-us = <300000>;
 				enable-active-high;
-				regulator-boot-on;
-				regulator-always-on;
 			};
 		};
 	};

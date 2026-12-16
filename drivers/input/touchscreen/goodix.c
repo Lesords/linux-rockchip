@@ -1424,6 +1424,9 @@ reset:
 			ts->reset_controller_at_probe = true;
 			goto reset;
 		}
+		/* panel-MCU gated supply: reachable only after the panel is up */
+		if (error == -ENXIO)
+			return -EPROBE_DEFER;
 		dev_err(&client->dev, "I2C communication failure: %d\n", error);
 		return error;
 	}
