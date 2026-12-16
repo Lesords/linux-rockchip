@@ -1,0 +1,708 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * Seeed Studio reComputer Industrial RK3588
+ *
+ * Carrier board on top of the reComputer RK3588 SoM:
+ *   - 2x GbE: native GMAC0 (SoM MAE0621A PHY, RGMII, PoE-capable RJ45)
+ *     + RTL8111H on PCIE20_2
+ *   - 4x USB3 Type-A via USB5744 hub + CH344 UART board (2x RS485 + RS232)
+ *   - USB3 Type-C0 (OTG, DP alt-mode, AW35615/FUSB302 CC) and
+ *     Type-C1 (host, 2-lane DP)
+ *   - HDMI Type-A, M.2 Key-E (WiFi/BT), M.2 Key-M NVMe (PCIE3x4),
+ *     mini-PCIe with LoRa SX1261 (SPI0 via TXB0108)
+ *   - CAN-FD with isolated transceiver TPT71044 (terminal resistor switch)
+ *   - ES8311 codec (I2C + I2S, MCLK from on-board oscillator), fan with
+ *     tach, watchdog, XL9535 IO expander (user RGB + ACT LEDs, rail enables)
+ *   - carrier RTC PCF8563 (wake-to-reset), dual camera connectors
+ *
+ * Copyright (c) 2024 Rockchip Electronics Co., Ltd.
+ * Copyright (c) 2026 Seeed Studio
+ */
+
+/dts-v1/;
+
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/thermal/thermal.h>
+#include <dt-bindings/leds/common.h>
+#include <dt-bindings/pwm/pwm.h>
+#include <dt-bindings/pinctrl/rockchip.h>
+#include <dt-bindings/input/rk-input.h>
+#include <dt-bindings/display/drm_mipi_dsi.h>
+#include <dt-bindings/display/rockchip_vop.h>
+#include <dt-bindings/sensor-dev.h>
+#include "dt-bindings/usb/pd.h"
+#include "rk3588.dtsi"
+#include "rk3588-rk806-single.dtsi"
+#include "rk3588-linux.dtsi"
+#include "rk3588-recomputer-som.dtsi"
+#include "rk3588-recomputer-som-emmc.dtsi"
+#include "rk3588-recomputer-som-cam.dtsi"
+#include "rk3588-recomputer-som-cam0-i2c3-m2.dtsi"
+#include "rk3588-recomputer-som-cam1-i2c7-m3.dtsi"
+
+/ {
+	model = "Seeed Studio reComputer Industrial RK3588";
+	compatible = "seeed,recomputer-industrial-rk3588", "rockchip,rk3588";
+
+	/delete-node/ chosen;
+
+	aliases {
+		/* RJ45#2 = RTL8111H on PCIE20_2; RJ45#1 = native GMAC0 + SoM PHY. */
+		ethernet0 = &rtl8111_eth;
+		ethernet1 = &gmac0;
+	};
+
+	/* Carrier power rails */
+	vcc5v0_typec: vcc5v0-typec-regulator {
+		compatible = "regulator-fixed";
+		enable-active-high;
+		gpio = <&gpio3 RK_PA7 GPIO_ACTIVE_HIGH>;	/* TYPEC5V_PWREN_H */
+		pinctrl-names = "default";
+		pinctrl-0 = <&typec5v_pwren>;
+		regulator-name = "vcc5v0_typec";
+		regulator-min-microvolt = <5000000>;
+		regulator-max-microvolt = <5000000>;
+		vin-supply = <&vcc5v0_sys>;
+	};
+
+	vcc3v3_ext: vcc3v3-ext-regulator {
+		compatible = "regulator-fixed";
+		regulator-always-on;
+		regulator-boot-on;
+		regulator-name = "vcc3v3_ext";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		startup-delay-us = <5000>;
+		vin-supply = <&vcc12v0_sys>;
+	};
+
+	vcc3v3_pcie30_ssd: vcc3v3-pcie30-ssd-regulator {
+		regulator-boot-on;
+		regulator-always-on;
+		compatible = "regulator-fixed";
+		regulator-name = "vcc3v3_pcie30_ssd";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		vin-supply = <&vcc12v0_sys>;
+	};
+
+	vcc3v3_pcie_clk: vcc3v3-pcie-clk-regulator {
+		regulator-boot-on;
+		regulator-always-on;
+		compatible = "regulator-fixed";
+		regulator-name = "vcc3v3_pcie_clk";
+		enable-active-high;
+		gpio = <&gpio1 RK_PB2 GPIO_ACTIVE_HIGH>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&pcie30_clk_en>;
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+	};
+
+	pcie_clk: pcie-clk-regulator {
+		enable-active-low;
+		gpio = <&gpio4 RK_PB4 GPIO_ACTIVE_HIGH>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&pcie30_clk>;
+		regulator-boot-on;
+		regulator-always-on;
+		compatible = "regulator-fixed";
+		regulator-name = "pcie_clk";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+	};
+
+	sdmmc_pwr: sdmmc-pwr {
+		compatible = "regulator-fixed";
+		regulator-name = "sdmmc_pwr";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		regulator-always-on;
+	};
+
+	/* Fan */
+	fan0: pwm-fan {
+		compatible = "pwm-fan";
+		#cooling-cells = <2>;
+		pwms = <&pwm8 0 50000 0>;
+		cooling-levels = <25 45 60 75 100 130 170 210 255>;
+
+		interrupt-parent = <&gpio3>;
+		interrupts = <RK_PC5 IRQ_TYPE_EDGE_BOTH>;
+		pulses-per-revolution = <4>;	/* 4-pole fan */
+		pinctrl-names = "default";
+		pinctrl-0 = <&fan_tach>;
+
+		rockchip,temp-trips = <
+			38000	1
+			44000	2
+			50000	3
+			56000	4
+			62000	5
+			68000	6
+			74000	7
+			80000	8
+		>;
+
+		status = "okay";
+	};
+
+	/* DP / codec audio */
+	dp0_sound: dp0-sound {
+		status = "okay";
+		compatible = "rockchip,hdmi";
+		rockchip,card-name = "rockchip-hdmi2";
+		rockchip,mclk-fs = <512>;
+		rockchip,cpu = <&spdif_tx2>;
+		rockchip,codec = <&dp0 1>;
+		rockchip,jack-det;
+	};
+
+	audio_mclk: audio-mclk {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <24576000>;
+	};
+
+	es8311_sound: es8311-sound {
+		status = "okay";
+		compatible = "rockchip,multicodecs-card";
+		rockchip,card-name = "rockchip-es8311";
+		rockchip,format = "i2s";
+		rockchip,mclk-fs = <256>;
+		rockchip,cpu = <&i2s2_2ch>;
+		rockchip,codec = <&es8311>;
+		hp-det-gpio = <&gpio1 RK_PD1 GPIO_ACTIVE_HIGH>;	/* HP_DET_L */
+		hp-con-gpio = <&pca9535 11 GPIO_ACTIVE_HIGH>;	/* P13 */
+		rockchip,audio-routing =
+			"Headphone", "DIFFERENTIAL OUT",
+			"AMIC", "Main Mic",
+			"AMIC", "Headset Mic";
+		pinctrl-names = "default";
+		pinctrl-0 = <&hp_det>;
+	};
+
+	/* Carrier LEDs on XL9535: ACT green P17 (active low), USER RGB P00-P02
+	 * (via low-side FETs, active high) - RGB left trigger-less for userspace. */
+	leds {
+		compatible = "gpio-leds";
+
+		led-act {
+			color = <LED_COLOR_ID_GREEN>;
+			function = LED_FUNCTION_HEARTBEAT;
+			gpios = <&pca9535 15 GPIO_ACTIVE_LOW>;	/* P17 */
+			linux,default-trigger = "heartbeat";
+		};
+
+		led-user-r {
+			color = <LED_COLOR_ID_RED>;
+			function = LED_FUNCTION_INDICATOR;
+			gpios = <&pca9535 0 GPIO_ACTIVE_HIGH>;	/* P00 */
+		};
+
+		led-user-g {
+			color = <LED_COLOR_ID_GREEN>;
+			function = LED_FUNCTION_INDICATOR;
+			gpios = <&pca9535 1 GPIO_ACTIVE_HIGH>;	/* P01 */
+		};
+
+		led-user-b {
+			color = <LED_COLOR_ID_BLUE>;
+			function = LED_FUNCTION_INDICATOR;
+			gpios = <&pca9535 2 GPIO_ACTIVE_HIGH>;	/* P02 */
+		};
+	};
+};
+
+/* microSD */
+&sdmmc {
+	max-frequency = <200000000>;
+	pinctrl-0 = <&sdmmc_clk &sdmmc_cmd &sdmmc_det &sdmmc_bus4>;
+	pinctrl-names = "default";
+	no-sdio;
+	no-mmc;
+	bus-width = <4>;
+	cap-mmc-highspeed;
+	cap-sd-highspeed;
+	disable-wp;
+	sd-uhs-sdr104;
+	vqmmc-supply = <&vccio_sd_s0>;
+	vmmc-supply = <&sdmmc_pwr>;
+	status = "okay";
+};
+
+/* mini-PCIe LoRa SX1261 (via U8 TXB0108); RST = GPIO3_A0, BUSY = GPIO1_C5. */
+&spi0 {
+	status = "okay";
+	pinctrl-names = "default";
+	pinctrl-0 = <&spi0m3_pins>, <&spi0m3_cs0>, <&spi0m3_miso_nopull>;
+
+	spidev@0 {
+		compatible = "rockchip,spidev";
+		reg = <0>;
+		spi-max-frequency = <8000000>;
+	};
+};
+
+&spi1 {
+	status = "disabled";
+};
+
+/* Fan staging runs on fan0's rockchip,temp-trips; these maps only keep the
+ * SoC-wide CPU/GPU throttling (target trips from rk3588s.dtsi). */
+&soc_thermal {
+	polling-delay = <1000>;
+	polling-delay-passive = <2000>;
+	trips {
+		trip0: trip-point@0 {
+			temperature = <45000>;
+			hysteresis = <5000>;
+			type = "active";
+		};
+		trip1: trip-point@1 {
+			temperature = <50000>;
+			hysteresis = <5000>;
+			type = "active";
+		};
+		trip2: trip-point@2 {
+			temperature = <55000>;
+			hysteresis = <5000>;
+			type = "active";
+		};
+		trip3: trip-point@3 {
+			temperature = <60000>;
+			hysteresis = <5000>;
+			type = "active";
+		};
+		trip4: trip-point@4 {
+			temperature = <65000>;
+			hysteresis = <5000>;
+			type = "active";
+		};
+		trip5: trip-point@5 {
+			temperature = <70000>;
+			hysteresis = <5000>;
+			type = "active";
+		};
+		trip6: trip-point@6 {
+			temperature = <75000>;
+			hysteresis = <5000>;
+			type = "active";
+		};
+		pcritical: trip-point@7 {
+			temperature = <80000>;
+			hysteresis = <1000>;
+			type = "active";
+		};
+	};
+	cooling-maps {
+		map0 {
+			trip = <&target>;
+			cooling-device = <&cpu_l0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
+			contribution = <1024>;
+		};
+		map1 {
+			trip = <&target>;
+			cooling-device = <&cpu_b0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
+			contribution = <1024>;
+		};
+		map2 {
+			trip = <&target>;
+			cooling-device = <&cpu_b2 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
+			contribution = <1024>;
+		};
+		map3 {
+			trip = <&target>;
+			cooling-device = <&gpu THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
+			contribution = <1024>;
+		};
+	};
+};
+
+/* M.2 E-key BT UART: carrier "UART0" nets = SoC UART7_M1. */
+&uart7 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&uart7m1_xfer &uart7m1_ctsn &uart7m1_rtsn>;
+	status = "okay";
+};
+
+/* ES8311 codec data link */
+&i2s2_2ch {
+	status = "okay";
+	rockchip,playback-channels = <2>;
+	rockchip,capture-channels = <2>;
+	#sound-dai-cells = <0>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&i2s2m1_sclk
+		     &i2s2m1_lrck
+		     &i2s2m1_sdi
+		     &i2s2m1_sdo>;
+};
+
+&i2c4 {
+	status = "okay";
+	pinctrl-names = "default";
+	pinctrl-0 = <&i2c4m4_xfer>;
+
+	es8311: es8311@18 {
+		compatible = "everest,es8311";
+		reg = <0x18>;
+		#sound-dai-cells = <0>;
+		/* MCLK from oscillator X6 - dummy clock for the mandatory lookup. */
+		clocks = <&audio_mclk>;
+		clock-names = "mclk";
+		status = "okay";
+	};
+};
+
+/* Carrier I2C: XL9535 IO expander + Type-C CC + carrier RTC */
+&i2c5 {
+	status = "okay";
+	pinctrl-names = "default";
+	pinctrl-0 = <&i2c5m2_xfer>;
+
+	/* XL9535 (PCA9535-compatible) IO expander; pin map in gpio-line-names. */
+	pca9535: pca9535@21 {
+		compatible = "nxp,pca9535";
+		reg = <0x21>;
+		gpio-controller;
+		#gpio-cells = <2>;   /* of_parse_own_gpio needs this or gpio-hog is silently skipped */
+		interrupt-parent = <&gpio1>;
+		interrupts = <RK_PD5 IRQ_TYPE_EDGE_FALLING>;	/* I2C0_INT */
+		gpio-line-names =
+			"USER_LED_R", "USER_LED_G", "USER_LED_B",	/* P00-P02 */
+			"VCC3V3_SD_EN", "5V_ISO_OUT_CAN_EN",		/* P03 P04 */
+			"CAN_120R_EN", "RS485_1_120R_EN", "RS485_2_120R_EN",	/* P05-P07 */
+			"CH344L_RST", "USB_HUB_Reset",			/* P10 P11 */
+			"5V_ISO_OUT_EN", "HP_CTL_H", "", "",		/* P12-P15 */
+			"", "ACT_LED";					/* P16 P17 */
+		status = "okay";
+
+		/* USB5744 needs P11/P12 high from boot - late enables fail (-71). */
+		usb-hub-rst-hog {
+			gpio-hog;
+			gpios = <9 GPIO_ACTIVE_HIGH>;	/* P11 = USB_HUB_Reset */
+			output-high;
+			line-name = "USB_HUB_Reset-hog";
+		};
+
+		iso5v-en-hog {
+			gpio-hog;
+			gpios = <10 GPIO_ACTIVE_HIGH>;	/* P12 = 5V_ISO_OUT_EN */
+			output-high;
+			line-name = "5V_ISO_OUT_EN-hog";
+		};
+
+		can-iso5v-en-hog {
+			gpio-hog;
+			gpios = <4 GPIO_ACTIVE_HIGH>;	/* P04 = 5V_ISO_OUT_CAN_EN */
+			output-high;
+			line-name = "5V_ISO_OUT_CAN_EN-hog";
+		};
+	};
+
+	usbc0: fusb302@22 {
+		compatible = "fcs,fusb302";
+		reg = <0x22>;
+		interrupt-parent = <&gpio3>;
+		interrupts = <RK_PB1 IRQ_TYPE_LEVEL_LOW>;	/* CC_INT_L */
+		pinctrl-names = "default";
+		pinctrl-0 = <&usbc0_int>;
+		vbus-supply = <&vcc5v0_typec>;
+		status = "okay";
+
+		ports {
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			port@0 {
+				reg = <0>;
+				usbc0_role_sw: endpoint@0 {
+					remote-endpoint = <&dwc3_0_role_switch>;
+				};
+			};
+		};
+
+		usb_con: connector {
+			compatible = "usb-c-connector";
+			label = "USB-C";
+			data-role = "dual";
+			power-role = "dual";
+			try-power-role = "sink";
+			op-sink-microwatt = <1000000>;
+			sink-pdos =
+				<PDO_FIXED(5000, 1000, PDO_FIXED_USB_COMM)>;
+			source-pdos =
+				<PDO_FIXED(5000, 3000, PDO_FIXED_USB_COMM)>;
+
+			altmodes {
+				#address-cells = <1>;
+				#size-cells = <0>;
+
+				altmode@0 {
+					reg = <0>;
+					svid = <0xff01>;
+					vdo = <0xffffffff>;
+				};
+			};
+
+			ports {
+				#address-cells = <1>;
+				#size-cells = <0>;
+
+				port@0 {
+					reg = <0>;
+					usbc0_orien_sw: endpoint {
+						remote-endpoint = <&usbdp_phy0_orientation_switch>;
+					};
+				};
+
+				port@1 {
+					reg = <1>;
+					dp_altmode_mux: endpoint {
+						remote-endpoint = <&usbdp_phy0_dp_altmode_mux>;
+					};
+				};
+			};
+		};
+	};
+
+	rtc_carrier: pcf8563-carrier@51 {
+		compatible = "nxp,pcf8563";
+		reg = <0x51>;
+		status = "okay";
+	};
+};
+
+/* mini-PCIe SMBus (via SGM7222 switch, default SoC side). */
+&i2c7 {
+	status = "okay";
+	pinctrl-names = "default";
+	pinctrl-0 = <&i2c7m3_xfer>;
+};
+
+
+
+/* DP output (Type-C0/1 alt-mode) */
+&dp0 {
+	status = "okay";
+};
+
+&dp0_in_vp2 {
+	status = "okay";
+};
+
+&route_dp0 {
+	status = "okay";
+	connect = <&vp2_out_dp0>;
+};
+
+&spdif_tx2 {
+	status = "okay";
+};
+
+/* USB2 hub uplink (USB5744): without it low/full-speed devices fail. */
+&u2phy2 {
+	status = "okay";
+};
+
+&u2phy2_host {
+	status = "okay";
+};
+
+&usb_host0_ehci {
+	status = "okay";
+};
+
+&usb_host0_ohci {
+	status = "okay";
+};
+
+&u2phy3 {
+	status = "okay";
+};
+
+&u2phy3_host {
+	status = "okay";
+};
+
+&usb_host1_ehci {
+	status = "okay";
+};
+
+&usb_host1_ohci {
+	status = "okay";
+};
+
+/* PCIe */
+&combphy0_ps {
+	status = "okay";
+};
+
+&combphy1_ps {
+	status = "okay";
+};
+
+&combphy2_psu {
+	status = "okay";
+};
+
+/* M.2 KEY-E WiFi/BT socket. */
+&pcie2x1l0 {
+	vpcie3v3-supply = <&vcc3v3_pcie30_ssd>;
+	status = "okay";
+};
+
+/* M.2 KEY-M slot (PCIe2.0 wiring). */
+&pcie2x1l1 {
+	vpcie3v3-supply = <&vcc3v3_pcie30_ssd>;
+	status = "okay";
+};
+
+/* RTL8111H GbE (RJ45#2), PERST = ETH_RST */
+&pcie2x1l2 {
+	reset-gpios = <&gpio1 RK_PA6 GPIO_ACTIVE_HIGH>;
+	vpcie3v3-supply = <&vcc3v3_pcie30_ssd>;
+	status = "okay";
+
+	pcie@0,0 {
+		reg = <0x400000 0 0 0 0>;
+		#address-cells = <3>;
+		#size-cells = <2>;
+		ranges;
+		device_type = "pci";
+		bus-range = <0x41 0x4f>;
+
+		rtl8111_eth: ethernet@0,0 {
+			compatible = "pci10ec,8168";
+			reg = <0x410000 0 0 0 0>;
+		};
+	};
+};
+
+/* M.2 KEY-M NVMe slot (PCIE3x4 aggregation). */
+&pcie30phy {
+	rockchip,pcie30-phymode = <PHY_MODE_PCIE_AGGREGATION>;
+	status = "okay";
+};
+
+&pcie3x4 {
+	reset-gpios = <&gpio4 RK_PB6 GPIO_ACTIVE_HIGH>;
+	vpcie3v3-supply = <&vcc3v3_pcie30_ssd>;
+	status = "okay";
+};
+
+/* Fan PWM */
+&pwm8 {
+	status = "okay";
+	pinctrl-names = "active";
+	pinctrl-0 = <&pwm8m2_pins>;
+};
+
+&pinctrl {
+	/* GPIO1_D0: hub supply-chain master enable - must be high from boot. */
+	hub-pwr-en {
+		rockchip,pins = <1 RK_PD0 RK_FUNC_GPIO &pcfg_pull_none>;
+	};
+
+	fan {
+		fan_tach: fan-tach {
+			rockchip,pins = <3 RK_PC5 RK_FUNC_GPIO &pcfg_pull_up>;
+		};
+	};
+
+	spi0 {
+		/* MISO behind the TXB0108 stays pull-none: a pull-up rounds its low level. */
+		spi0m3_miso_nopull: spi0m3-miso-nopull {
+			rockchip,pins = <3 RK_PD1 8 &pcfg_pull_none>;	/* spi0_miso_m3 */
+		};
+	};
+
+	pcie30_ssd {
+		pcie30_clk_en: pcie30-clk-en {
+			u-boot,dm-pre-reloc;
+			rockchip,pins = <1 RK_PB2 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+
+		pcie30_clk: pcie30-clk {
+			u-boot,dm-pre-reloc;
+			rockchip,pins = <4 RK_PB4 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+	};
+
+	usb-typec {
+		usbc0_int: usbc0-int {
+			rockchip,pins = <3 RK_PB1 RK_FUNC_GPIO &pcfg_pull_up>;
+		};
+
+		typec5v_pwren: typec5v-pwren {
+			rockchip,pins = <3 RK_PA7 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+	};
+
+	headphone {
+		hp_det: hp-det {
+			rockchip,pins = <1 RK_PD1 RK_FUNC_GPIO &pcfg_pull_up>;
+		};
+	};
+
+};
+
+/* Control-pin names (DVT GPIO map); informational only. */
+&gpio1 {
+	gpio-line-names =
+		/* GPIO1_A0-A7 */
+		"", "", "", "", "", "", "ETH_RST", "",
+		/* GPIO1_B0-B7 */
+		"", "", "PCIE30X4_CLKREQ_EN", "", "M2E_PERST", "", "", "",
+		/* GPIO1_C0-C7 */
+		"", "", "", "", "M2E_BT_DISABLE_N", "SX1261_BUSY", "", "",
+		/* GPIO1_D0-D7 */
+		"VCC5V_SYS_EN", "HP_DET_L", "WATCHDOG_EN", "", "", "I2C0_INT", "", "";
+
+	/* Carrier 5V/3.3V master enable - hog high or the carrier powers down. */
+	vcc5v-sys-en-hog {
+		gpio-hog;
+		gpios = <RK_PD0 GPIO_ACTIVE_HIGH>;
+		output-high;
+		line-name = "VCC5V_SYS_EN-hog";
+	};
+};
+
+&gpio2 {
+	gpio-line-names =
+		/* GPIO2_A0-A7 */
+		"", "", "", "", "", "", "", "",
+		/* GPIO2_B0-B7 */
+		"", "", "", "", "M2E_BT_WAKE", "M2M_ALERT", "", "",
+		/* GPIO2_C0-C7 */
+		"", "", "", "", "HDMI1_TX_ON_H", "", "", "",
+		/* GPIO2_D0-D7 */
+		"", "", "", "", "", "", "", "";
+};
+
+&gpio3 {
+	gpio-line-names =
+		/* GPIO3_A0-A7 */
+		"SX1261_RST", "I2S3_SCLK", "I2S3_LRCK", "I2S3_SDO", "I2S3_SDI",
+		"", "", "TYPEC5V_PWREN",
+		/* GPIO3_B0-B7 */
+		"M2B_PCIe_Reset", "TYPEC_CC_INT", "", "", "M2E_WIFI_DISABLE_N",
+		"", "", "",
+		/* GPIO3_C0-C7 */
+		"", "", "", "", "", "FAN_TACH", "", "",
+		/* GPIO3_D0-D7 */
+		"FAN_PWM", "", "", "", "", "", "", "";
+};
+
+&gpio4 {
+	gpio-line-names =
+		/* GPIO4_A0-A7 */
+		"", "", "PCIE30X1_1_PERSTN", "", "", "", "", "",
+		/* GPIO4_B0-B7 */
+		"", "CAN_INT", "", "", "", "", "M2_NVMe_PERST", "",
+		/* GPIO4_C0-C7 */
+		"", "", "", "", "", "", "BUZZER", "",
+		/* GPIO4_D0-D7 */
+		"", "", "", "", "", "", "", "";
+};
