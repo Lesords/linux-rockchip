@@ -31,7 +31,8 @@
 		regulator-name = "cam0_pwr_en";
 		gpio = <&gpio2 RK_PA6 GPIO_ACTIVE_HIGH>;
 		enable-active-high;
-		startup-delay-us = <20000>;
+		startup-delay-us = <70000>;
+		off-on-delay-us = <30000>;
 		pinctrl-names = "default";
 		pinctrl-0 = <&cam0_cam_gpio>;
 	};
