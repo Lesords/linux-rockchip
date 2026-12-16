@@ -3,6 +3,8 @@
  * reComputer Industrial RK3588, camera link 1:
  * J7 connector, sensor on I2C7 (M3, shared with the mini-PCIe SMBus),
  * MIPI RX via csi2_dphy3 and mipi4_csi2 into rkcif_mipi_lvds4 / rkisp1_vir1.
+ *
+ * Copyright (c) 2026 Seeed Studio
  */
 
 / {

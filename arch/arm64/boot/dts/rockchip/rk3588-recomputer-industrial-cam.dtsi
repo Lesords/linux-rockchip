@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: (GPL-2.0+ OR MIT)
 /*
  * reComputer Industrial RK3588, camera media infrastructure shared by
- * the cam0 (I2C2_M4) and cam1 (I2C7_M3) links.
+ * the cam0 (I2C3_M2) and cam1 (I2C7_M3) links.
+ *
+ * Copyright (c) 2026 Seeed Studio
  */
 
 &rkcif {
