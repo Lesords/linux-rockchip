@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * reComputer RK3588 SoM storage variant: SPI NOR boot
+ *
+ * U54 MX25U12832 (16MB, quad) on FSPI M2 pads - independent from the eMMC
+ * pads, so this may be included alongside som-emmc for the light layout
+ * (bootloader in SPI, rootfs in eMMC). U54 is DNP on current builds.
+  *
+ * Copyright (c) 2026 Seeed Studio
+ */
+
+&sfc {
+	status = "okay";
+	max-freq = <50000000>;
+	#address-cells = <1>;
+	#size-cells = <0>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&fspim2_pins>;
+
+	spi_flash: spi-flash@0 {
+		status = "okay";
+		#address-cells = <1>;
+		#size-cells = <0>;
+		compatible = "jedec,spi-nor";
+		reg = <0x0>;
+		spi-max-frequency = <50000000>;
+		spi-tx-bus-width = <1>;
+		spi-rx-bus-width = <4>;
+	};
+};
