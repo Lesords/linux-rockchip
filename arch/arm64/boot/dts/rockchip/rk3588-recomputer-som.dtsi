@@ -69,15 +69,6 @@
 		rockchip,jack-det;
 	};
 
-	hdmi1_sound: hdmi1-sound {
-		status = "disabled";
-		compatible = "rockchip,hdmi";
-		rockchip,mclk-fs = <128>;
-		rockchip,card-name = "rockchip-hdmi1";
-		rockchip,cpu = <&i2s6_8ch>;
-		rockchip,codec = <&hdmi1>;
-		rockchip,jack-det;
-	};
 
 	can40m: can-40m {
 		compatible = "fixed-clock";
@@ -523,15 +514,6 @@
 			charge_logo,mode = "center";
 			connect = <&vp0_out_hdmi0>;
 		};
-
-		route_hdmi1: route-hdmi1 {
-			status = "disabled";
-			logo,uboot = "logo.bmp";
-			logo,kernel = "logo_kernel.bmp";
-			logo,mode = "center";
-			charge_logo,mode = "center";
-			connect = <&vp1_out_hdmi1>;
-		};
 	};
 };
 
@@ -569,39 +551,10 @@
 	status = "okay";
 };
 
-&hdmi1 {
-	/* Single HDMI connector (HDMI0) - HDMI1 disabled. */
-	status = "disabled";
-	pinctrl-names = "default";
-	pinctrl-0 = <&hdmim0_tx1_cec &hdmim0_tx1_hpd &hdmim1_tx1_scl &hdmim1_tx1_sda>;
-	cec-enable = "true";
-	ddc-i2c-scl-high-time-ns = <9625>;
-	ddc-i2c-scl-low-time-ns = <10000>;
-};
-
-&hdmi1_in_vp0 {
-	status = "disabled";
-};
-
-&hdmi1_in_vp1 {
-	status = "disabled";
-};
-
-&hdmi1_in_vp2 {
-	status = "disabled";
-};
-
-&hdmi1_sound {
-	status = "okay";
-};
 
 /* HDMI audio I2S */
 &i2s5_8ch {
 	status = "okay";
-};
-
-&i2s6_8ch {
-	status = "disabled";
 };
 
 /* M.2 E-key BT PCM (GPIO3_A1-A4). */
