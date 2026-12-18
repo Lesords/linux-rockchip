@@ -1,33 +1,35 @@
 // SPDX-License-Identifier: (GPL-2.0+ OR MIT)
 /*
  * reComputer Industrial RK3588, camera media infrastructure shared by
- * the cam0 (I2C3_M2) and cam1 (I2C7_M3) links.
+ * the cam0 (I2C3_M2) and cam1 (I2C7_M3) links. Default disabled;
+ * each overlay (rk3588-camX-rpi-v3) enables the pieces its link needs.
+ * The dphy _hw gates stay on unconditionally, matching the devkit base.
  *
  * Copyright (c) 2026 Seeed Studio
  */
 
 &rkcif {
-	status = "okay";
+	status = "disabled";
 };
 
 &rkcif_mmu {
-	status = "okay";
+	status = "disabled";
 };
 
 &rkisp0 {
-	status = "okay";
+	status = "disabled";
 };
 
 &isp0_mmu {
-	status = "okay";
+	status = "disabled";
 };
 
 &rkisp1 {
-	status = "okay";
+	status = "disabled";
 };
 
 &isp1_mmu {
-	status = "okay";
+	status = "disabled";
 };
 
 &csi2_dphy0_hw {
