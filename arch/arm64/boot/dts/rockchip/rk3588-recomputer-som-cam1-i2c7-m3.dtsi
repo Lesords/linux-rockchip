@@ -3,17 +3,22 @@
  * reComputer Industrial RK3588, camera link 1:
  * J7 connector, sensor on I2C7 (M3, shared with the mini-PCIe SMBus),
  * MIPI RX via csi2_dphy3 and mipi4_csi2 into rkcif_mipi_lvds4 / rkisp1_vir1.
+ * Default disabled; enabled by the cam1 overlay.
  *
  * Copyright (c) 2026 Seeed Studio
  */
 
 / {
-	cam1_rst: cam1-rst {
+	cam1_pwr_en: cam1-pwr-en {
 		compatible = "regulator-fixed";
-		regulator-name = "cam1_pwr";
-		regulator-min-microvolt = <3300000>;
-		regulator-max-microvolt = <3300000>;
-		regulator-always-on;
+		regulator-name = "cam1_pwr_en";
+		gpio = <&gpio3 RK_PC6 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+		startup-delay-us = <70000>;
+		off-on-delay-us = <30000>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&cam1_cam_gpio>;
+		status = "disabled";
 	};
 
 	clk_cam_24m_1: cam1-clk-24m {
@@ -26,15 +31,19 @@
 
 /* Bus already enabled in the main dts (mini-PCIe SMBus). */
 &i2c7 {
-	/* imx708 before dw9817: the sensor probe releases the module reset
-	 * (J7.17 -> GPIO3_C6), so the VCM then sees a working bus. */
+	/* imx708 before dw9817: the sensor probe releases the module power
+	 * gate (J7.17 -> GPIO3_C6), so the VCM then sees a working bus. */
 	imx708_1: imx708@1a {
-		status = "okay";
+		status = "disabled";
 		compatible = "sony,imx708";
 		reg = <0x1a>;
 		clocks = <&clk_cam_24m_1>;
 		clock-names = "xclk";
-		reset-gpios = <&gpio3 RK_PC6 GPIO_ACTIVE_HIGH>;
+		/* module power gate only; keep the GPIO clear of reset-gpios/pinctrl */
+		vana1-supply = <&cam1_pwr_en>;
+		vana2-supply = <&cam1_pwr_en>;
+		vdig-supply = <&cam1_pwr_en>;
+		vddl-supply = <&cam1_pwr_en>;
 		rockchip,camera-module-index = <1>;
 		rockchip,camera-module-facing = "back";
 		rockchip,camera-module-name = "rpi-camera-v3";
@@ -50,11 +59,31 @@
 		};
 	};
 
+	imx219_1: imx219@10 {
+		status = "disabled";
+		compatible = "sony,imx219";
+		reg = <0x10>;
+		clocks = <&clk_cam_24m_1>;
+		clock-names = "xvclk";
+		rockchip,camera-module-index = <1>;
+		rockchip,camera-module-facing = "back";
+		rockchip,camera-module-name = "rpi-camera-v2";
+		rockchip,camera-module-lens-name = "default";
+
+		port {
+			imx219_out1: endpoint {
+				remote-endpoint = <&mipi_in_ucam3>;
+				data-lanes = <1 2>;
+				link-frequencies = /bits/ 64 <456000000>;
+			};
+		};
+	};
+
 	dw9817_1: dw9817@c {
 		compatible = "dongwoon,dw9800w";
-		status = "okay";
+		status = "disabled";
 		reg = <0x0c>;
-		VDD-supply = <&cam1_rst>;
+		VDD-supply = <&cam1_pwr_en>;
 		rockchip,camera-module-index = <1>;
 		rockchip,vcm-start-current = <10>;
 		rockchip,vcm-rated-current = <85>;
@@ -64,7 +93,7 @@
 };
 
 &csi2_dphy3 {
-	status = "okay";
+	status = "disabled";
 
 	ports {
 		#address-cells = <1>;
@@ -78,6 +107,12 @@
 			mipi_in_ucam1: endpoint@2 {
 				reg = <2>;
 				remote-endpoint = <&imx708_out1>;
+				data-lanes = <1 2>;
+			};
+
+			mipi_in_ucam3: endpoint@3 {
+				reg = <3>;
+				remote-endpoint = <&imx219_out1>;
 				data-lanes = <1 2>;
 			};
 		};
@@ -96,7 +131,7 @@
 };
 
 &mipi4_csi2 {
-	status = "okay";
+	status = "disabled";
 
 	ports {
 		#address-cells = <1>;
@@ -127,7 +162,7 @@
 };
 
 &rkcif_mipi_lvds4 {
-	status = "okay";
+	status = "disabled";
 
 	port {
 		cif_mipi4_in1: endpoint {
@@ -137,7 +172,7 @@
 };
 
 &rkcif_mipi_lvds4_sditf {
-	status = "okay";
+	status = "disabled";
 
 	port {
 		mipi_lvds4_sditf: endpoint {
@@ -147,7 +182,7 @@
 };
 
 &rkisp1_vir1 {
-	status = "okay";
+	status = "disabled";
 
 	port {
 		#address-cells = <1>;
@@ -156,6 +191,15 @@
 		isp1_vir1: endpoint@0 {
 			reg = <0>;
 			remote-endpoint = <&mipi_lvds4_sditf>;
+		};
+	};
+};
+
+&pinctrl {
+	cam1-cam-gpio {
+		cam1_cam_gpio: cam1-cam-gpio {
+			/* keep the line from floating before cam1_pwr_en owns it */
+			rockchip,pins = <3 RK_PC6 RK_FUNC_GPIO &pcfg_pull_down>;
 		};
 	};
 };

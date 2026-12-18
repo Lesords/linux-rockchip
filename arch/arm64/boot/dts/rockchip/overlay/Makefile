@@ -404,7 +404,11 @@ dtbo-$(CONFIG_ARCH_ROCKCHIP) += \
 	recomputer-rk3588-devkit-cam1-rpi-v2.dtbo \
 	recomputer-rk3588-devkit-cam1-rpi-v3.dtbo \
 	recomputer-rk3588-devkit-halow-wifi.dtbo \
-	recomputer-rk3588-devkit-raspi-7inch-touchscreen.dtbo
+	recomputer-rk3588-devkit-raspi-7inch-touchscreen.dtbo \
+	rk3588-cam0-rpi-v2.dtbo \
+	rk3588-cam0-rpi-v3.dtbo \
+	rk3588-cam1-rpi-v2.dtbo \
+	rk3588-cam1-rpi-v3.dtbo
 
 dtbotxt-$(CONFIG_ARCH_ROCKCHIP) += \
 	README.rockchip-overlays

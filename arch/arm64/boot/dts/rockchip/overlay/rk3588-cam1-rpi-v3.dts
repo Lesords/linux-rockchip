@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * reComputer Industrial RK3588 camera link 1 overlay:
+ * enables the J7 (I2C7_M3, bus shared with the mini-PCIe SMBus)
+ * IMX708 + DW9817 pipeline.
+ */
+
+/dts-v1/;
+/plugin/;
+
+/ {
+	metadata {
+		title = "Enable recomputer rk3588 industrial cam1 rpi v3";
+		compatible = "seeed,recomputer-industrial-rk3588";
+		category = "camera";
+		exclusive = "recomputer-rk3588-industrial-cam1";
+		description = "Enable CAM1 Raspberry Pi Camera v3 (IMX708) pipeline on J7.";
+	};
+
+	fragment@0 {
+		target = <&cam1_pwr_en>;
+		__overlay__ { status = "okay"; };
+	};
+
+	fragment@1 {
+		target = <&imx708_1>;
+		__overlay__ { status = "okay"; };
+	};
+
+	fragment@2 {
+		target = <&dw9817_1>;
+		__overlay__ { status = "okay"; };
+	};
+
+	fragment@3 {
+		target = <&csi2_dphy3>;
+		__overlay__ { status = "okay"; };
+	};
+
+	fragment@4 {
+		target = <&mipi4_csi2>;
+		__overlay__ { status = "okay"; };
+	};
+
+	fragment@5 {
+		target = <&rkcif_mipi_lvds4>;
+		__overlay__ { status = "okay"; };
+	};
+
+	fragment@6 {
+		target = <&rkcif_mipi_lvds4_sditf>;
+		__overlay__ { status = "okay"; };
+	};
+
+	fragment@7 {
+		target = <&rkisp1_vir1>;
+		__overlay__ { status = "okay"; };
+	};
+
+	fragment@8 {
+		target = <&rkcif>;
+		__overlay__ { status = "okay"; };
+	};
+
+	fragment@9 {
+		target = <&rkcif_mmu>;
+		__overlay__ { status = "okay"; };
+	};
+
+	fragment@10 {
+		target = <&rkisp1>;
+		__overlay__ { status = "okay"; };
+	};
+
+	fragment@11 {
+		target = <&isp1_mmu>;
+		__overlay__ { status = "okay"; };
+	};
+
+	fragment@12 {
+		target = <&imx219_1>;
+		__overlay__ { status = "disabled"; };
+	};
+};
