@@ -36,9 +36,9 @@
 #include "rk3588-linux.dtsi"
 #include "rk3588-recomputer-som.dtsi"
 #include "rk3588-recomputer-som-emmc.dtsi"
-#include "rk3588-recomputer-industrial-cam.dtsi"
-#include "rk3588-recomputer-industrial-cam0-i2c3-m2.dtsi"
-#include "rk3588-recomputer-industrial-cam1-i2c7-m3.dtsi"
+#include "rk3588-recomputer-som-cam.dtsi"
+#include "rk3588-recomputer-som-cam0-i2c3-m2.dtsi"
+#include "rk3588-recomputer-som-cam1-i2c7-m3.dtsi"
 
 / {
 	model = "Seeed Studio Recomputer rk3588 Industrial";
