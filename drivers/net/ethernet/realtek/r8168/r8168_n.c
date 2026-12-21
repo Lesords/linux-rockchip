@@ -27135,11 +27135,17 @@ rtl8168_get_mac_address(struct net_device *dev)
         if (!is_valid_ether_addr(mac_addr)) {
                 netif_err(tp, probe, dev, "Invalid ether addr %pM\n",
                           mac_addr);
-                eth_random_addr(mac_addr);
-                dev->addr_assign_type = NET_ADDR_RANDOM;
-                netif_info(tp, probe, dev, "Random ether addr %pM\n",
-                           mac_addr);
-                tp->random_mac = 1;
+                /* fall back to the DT MAC before going random */
+                if (!eth_platform_get_mac_address(&tp->pci_dev->dev, mac_addr)) {
+                        netif_info(tp, probe, dev, "DT ether addr %pM\n",
+                                   mac_addr);
+                } else {
+                        eth_random_addr(mac_addr);
+                        dev->addr_assign_type = NET_ADDR_RANDOM;
+                        netif_info(tp, probe, dev, "Random ether addr %pM\n",
+                                   mac_addr);
+                        tp->random_mac = 1;
+                }
         }
 
         rtl8168_hw_address_set(dev, mac_addr);
