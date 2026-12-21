@@ -576,7 +576,6 @@
 		rtl8111_eth: ethernet@0,0 {
 			compatible = "pci10ec,8168";
 			reg = <0x410000 0 0 0 0>;
-			local-mac-address = [00 00 00 00 00 00];
 		};
 	};
 };
