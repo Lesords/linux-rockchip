@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * Morse Micro MM6108 WiFi HaLow on the mini-PCIe slot (SPI0),
+ * interrupt on GPIO3_A0.
+ */
+
+/dts-v1/;
+/plugin/;
+
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/pinctrl/rockchip.h>
+
+/ {
+	fragment@0 {
+		target = <&spi0>;
+		__overlay__ {
+			spidev@0 {
+				status = "disabled";
+			};
+
+			mm6108: mm6108@0 {
+				compatible = "morse,mm610x-spi";
+				reg = <0>;
+				spi-max-frequency = <10000000>;
+				spi-irq-gpios = <&gpio3 RK_PA0 GPIO_ACTIVE_HIGH>;
+				status = "okay";
+			};
+		};
+	};
+};

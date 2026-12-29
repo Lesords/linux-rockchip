@@ -408,7 +408,8 @@ dtbo-$(CONFIG_ARCH_ROCKCHIP) += \
 	rk3588-cam0-rpi-v2.dtbo \
 	rk3588-cam0-rpi-v3.dtbo \
 	rk3588-cam1-rpi-v2.dtbo \
-	rk3588-cam1-rpi-v3.dtbo
+	rk3588-cam1-rpi-v3.dtbo \
+	rk3588-halow-wifi-spi0-cs0.dtbo
 
 dtbotxt-$(CONFIG_ARCH_ROCKCHIP) += \
 	README.rockchip-overlays
