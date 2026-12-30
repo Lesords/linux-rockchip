@@ -80,7 +80,7 @@
 	};
 
 	dw9817_1: dw9817@c {
-		compatible = "dongwoon,dw9800w";
+		compatible = "dongwoon,dw9817-vcm";
 		status = "disabled";
 		reg = <0x0c>;
 		VDD-supply = <&cam1_pwr_en>;
