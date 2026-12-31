@@ -65,6 +65,9 @@
 		reg = <0x10>;
 		clocks = <&clk_cam_24m_1>;
 		clock-names = "xvclk";
+		VANA-supply = <&cam1_pwr_en>;
+		VDIG-supply = <&cam1_pwr_en>;
+		VDDL-supply = <&cam1_pwr_en>;
 		rockchip,camera-module-index = <1>;
 		rockchip,camera-module-facing = "back";
 		rockchip,camera-module-name = "rpi-camera-v2";
